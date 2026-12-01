@@ -133,6 +133,23 @@ func Parse(opts ...ParseOption) (Cloud, gophercloud.EndpointOpts, *tls.Config, e
 		}
 	}
 
+	for key, value := range map[string]string{
+		"identity_provider": cloud.IdentityProvider,
+		"protocol":          cloud.Protocol,
+	} {
+		if current := cloud.Auth[key]; value == "" || (current != nil && current != "") {
+			continue
+		}
+		if cloud.Auth == nil {
+			cloud.Auth = make(map[string]any)
+		}
+		cloud.Auth[key] = value
+	}
+
+	if options.envFallback {
+		fillAuthFromEnv(&cloud)
+	}
+
 	if cloud.Auth != nil {
 		normalizeDomain(&cloud)
 	}
@@ -297,6 +314,53 @@ func mergeClouds(override, cloud Cloud) (Cloud, error) {
 	return mergedCloud, nil
 }
 
+// authEnvVars lists, for each auth setting, the environment variables that
+// may supply it. The first one that is set wins.
+var authEnvVars = []struct {
+	key  string
+	vars []string
+}{
+	{"auth_url", []string{"OS_AUTH_URL"}},
+	{"username", []string{"OS_USERNAME"}},
+	{"user_id", []string{"OS_USER_ID", "OS_USERID"}},
+	{"password", []string{"OS_PASSWORD"}},
+	{"passcode", []string{"OS_PASSCODE"}},
+	{"token", []string{"OS_TOKEN", "OS_AUTH_TOKEN"}},
+	{"user_domain_id", []string{"OS_USER_DOMAIN_ID"}},
+	{"user_domain_name", []string{"OS_USER_DOMAIN_NAME"}},
+	{"domain_id", []string{"OS_DOMAIN_ID"}},
+	{"domain_name", []string{"OS_DOMAIN_NAME"}},
+	{"default_domain", []string{"OS_DEFAULT_DOMAIN"}},
+	{"project_id", []string{"OS_PROJECT_ID", "OS_TENANT_ID"}},
+	{"project_name", []string{"OS_PROJECT_NAME", "OS_TENANT_NAME"}},
+	{"project_domain_id", []string{"OS_PROJECT_DOMAIN_ID"}},
+	{"project_domain_name", []string{"OS_PROJECT_DOMAIN_NAME"}},
+	{"system_scope", []string{"OS_SYSTEM_SCOPE"}},
+	{"trust_id", []string{"OS_TRUST_ID"}},
+	{"application_credential_id", []string{"OS_APPLICATION_CREDENTIAL_ID"}},
+	{"application_credential_name", []string{"OS_APPLICATION_CREDENTIAL_NAME"}},
+	{"application_credential_secret", []string{"OS_APPLICATION_CREDENTIAL_SECRET"}},
+	{"identity_provider", []string{"OS_IDENTITY_PROVIDER"}},
+	{"protocol", []string{"OS_PROTOCOL"}},
+}
+
+func fillAuthFromEnv(cloud *Cloud) {
+	for _, setting := range authEnvVars {
+		if value := cloud.Auth[setting.key]; value != nil && value != "" {
+			continue
+		}
+		for _, name := range setting.vars {
+			if value := os.Getenv(name); value != "" {
+				if cloud.Auth == nil {
+					cloud.Auth = make(map[string]any)
+				}
+				cloud.Auth[setting.key] = value
+				break
+			}
+		}
+	}
+}
+
 func normalizeDomain(cloud *Cloud) {
 	projectID, _ := cloud.Auth["project_id"].(string)
 	projectName, _ := cloud.Auth["project_name"].(string)
@@ -321,6 +385,27 @@ func normalizeDomain(cloud *Cloud) {
 		if projectScoped {
 			delete(cloud.Auth, mapping.source)
 		}
+	}
+
+	// default_domain is the last fallback for the user and project domain,
+	// as in python-openstackclient and gophercloud/utils.
+	defaultDomain, _ := cloud.Auth["default_domain"].(string)
+	if defaultDomain == "" {
+		return
+	}
+	unset := func(keys ...string) bool {
+		for _, key := range keys {
+			if value := cloud.Auth[key]; value != nil && value != "" {
+				return false
+			}
+		}
+		return true
+	}
+	if userID == "" && unset("user_domain_id", "user_domain_name") {
+		cloud.Auth["user_domain_id"] = defaultDomain
+	}
+	if projectScoped && unset("project_domain_id", "project_domain_name") {
+		cloud.Auth["project_domain_id"] = defaultDomain
 	}
 }
 
