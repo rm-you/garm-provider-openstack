@@ -40,4 +40,4 @@ require (
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 )
 
-replace github.com/gophercloud/gophercloud/v2 => github.com/rm-you/gophercloud/v2 v2.0.1-0.20261127224455-1d86adc7c83a
+replace github.com/gophercloud/gophercloud/v2 => github.com/rm-you/gophercloud/v2 v2.0.1-0.20261201154037-264eb3049992

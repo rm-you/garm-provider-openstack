@@ -22,12 +22,19 @@ type Cloud struct {
 	// Name is the name of the selected entry. Parse sets it.
 	Name string `yaml:"-" json:"-"`
 
-	Cloud      string         `yaml:"cloud,omitempty" json:"cloud,omitempty"`
-	Profile    string         `yaml:"profile,omitempty" json:"profile,omitempty"`
-	Auth       map[string]any `yaml:"auth,omitempty" json:"auth,omitempty"`
-	AuthType   auth.AuthType  `yaml:"auth_type,omitempty" json:"auth_type,omitempty"`
-	RegionName string         `yaml:"region_name,omitempty" json:"region_name,omitempty"`
-	Regions    []Region       `yaml:"regions,omitempty" json:"regions,omitempty"`
+	Cloud    string         `yaml:"cloud,omitempty" json:"cloud,omitempty"`
+	Profile  string         `yaml:"profile,omitempty" json:"profile,omitempty"`
+	Auth     map[string]any `yaml:"auth,omitempty" json:"auth,omitempty"`
+	AuthType auth.AuthType  `yaml:"auth_type,omitempty" json:"auth_type,omitempty"`
+
+	// IdentityProvider and Protocol are the federation settings, which
+	// openstacksdk also accepts outside the auth section. Parse copies them
+	// into Auth when it does not set them.
+	IdentityProvider string `yaml:"identity_provider,omitempty" json:"identity_provider,omitempty"`
+	Protocol         string `yaml:"protocol,omitempty" json:"protocol,omitempty"`
+
+	RegionName string   `yaml:"region_name,omitempty" json:"region_name,omitempty"`
+	Regions    []Region `yaml:"regions,omitempty" json:"regions,omitempty"`
 
 	// EndpointType and Interface both specify whether to use the public, internal,
 	// or admin interface of a service. They should be considered synonymous, but

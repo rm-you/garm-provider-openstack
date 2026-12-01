@@ -30,8 +30,8 @@ github.com/pb33f/ordered-map/v2 v2.3.2/go.mod h1:1OhFrXu3OYw3kM+FXF+Ug3ugmmZ9LE8
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/rm-you/gophercloud/v2 v2.0.1-0.20261127224455-1d86adc7c83a h1:bdsvf2MlwOlIszhBpxDyQqyOzv4Tvs6ojcoHghatDDE=
-github.com/rm-you/gophercloud/v2 v2.0.1-0.20261127224455-1d86adc7c83a/go.mod h1:NN//fyUdWDpNmA1WZ2fzgbke4cXwGPIrwi1Y/I7EAvM=
+github.com/rm-you/gophercloud/v2 v2.0.1-0.20261201154037-264eb3049992 h1:9UlmqXXsaD+k20l/xvmDC0Ag3TMRM4aeCkK9sKIYABI=
+github.com/rm-you/gophercloud/v2 v2.0.1-0.20261201154037-264eb3049992/go.mod h1:NN//fyUdWDpNmA1WZ2fzgbke4cXwGPIrwi1Y/I7EAvM=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.8.0 h1:rm9oMkeprG/wHifkZP4EuDww9S0mvEaQ/p9cXTNT4cw=
 github.com/stretchr/objx v0.8.0/go.mod h1:xSzHnPHkdEv7vtgdQej8atlCuU1mdX+ELge8bn0hCsE=
