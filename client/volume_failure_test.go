@@ -24,6 +24,7 @@ func TestCreateBootVolumeRecoveryFailures(t *testing.T) {
 		{"rejected create", http.StatusForbidden, 0, false},
 		{"recovery lookup fails", 0, http.StatusForbidden, true},
 		{"volume never appears", 0, http.StatusOK, true},
+		{"recovery lookup keeps failing", 0, http.StatusServiceUnavailable, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -53,9 +54,16 @@ func TestCreateBootVolumeRecoveryFailures(t *testing.T) {
 				if tt.createCode == 0 {
 					assert.ErrorIs(t, err, io.ErrUnexpectedEOF)
 					assert.ErrorContains(t, err, "create ID")
-					if tt.listCode == http.StatusOK {
+					if tt.listCode == http.StatusForbidden {
+						assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden))
+						assert.Equal(t, 1, queries)
+						assert.Equal(t, time.Duration(0), time.Since(start))
+					} else {
+						// The lookup is short; deleting the runner removes a
+						// volume that appears later.
 						assert.ErrorIs(t, err, context.DeadlineExceeded)
-						assert.Equal(t, 5*time.Minute, time.Since(start))
+						assert.Equal(t, bootVolumeLookupTimeout, time.Since(start))
+						assert.Equal(t, tt.listCode != http.StatusOK, gophercloud.ResponseCodeIs(err, tt.listCode))
 					}
 				} else {
 					assert.True(t, gophercloud.ResponseCodeIs(err, tt.createCode))

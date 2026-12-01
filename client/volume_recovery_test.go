@@ -22,7 +22,7 @@ type volumeRoundTripFunc func(*http.Request) (*http.Response, error)
 func (f volumeRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestCreateBootVolumeRecoversLostResponse(t *testing.T) {
-	for _, mode := range []string{"cancellation", "missing ID", "gateway error"} {
+	for _, mode := range []string{"cancellation", "missing ID", "gateway error", "lookup error"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx, cancel := context.WithCancel(context.Background())
@@ -57,9 +57,12 @@ func TestCreateBootVolumeRecoversLostResponse(t *testing.T) {
 						assert.NoError(t, r.Context().Err(), "recovery must outlive cancellation")
 						assert.Equal(t, "runner-root", r.URL.Query().Get("name"))
 						queries++
-						if queries == 1 {
+						switch {
+						case queries == 1 && mode == "lookup error":
+							w.WriteHeader(http.StatusServiceUnavailable)
+						case queries == 1:
 							fmt.Fprint(w, `{"volumes":[]}`)
-						} else {
+						default:
 							json.NewEncoder(w).Encode(map[string]any{"volumes": []volumes.Volume{
 								{ID: "unowned", Name: "runner-root", Status: "available"},
 								{ID: "other-attempt", Name: "runner-root", Metadata: map[string]string{"garm-controller-id": "controller", "garm-create-id": "other"}},
@@ -86,12 +89,12 @@ func TestCreateBootVolumeRecoversLostResponse(t *testing.T) {
 					assert.ErrorIs(t, err, context.Canceled)
 				case "missing ID":
 					assert.ErrorContains(t, err, "no ID")
-				case "gateway error":
+				case "gateway error", "lookup error":
 					assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadGateway))
 				}
 				assert.Nil(t, vol)
 				assert.Equal(t, 1, deletes)
-				assert.Equal(t, 2, queries, "retry an empty lookup after an ambiguous create")
+				assert.Equal(t, 2, queries, "retry an empty or failed lookup after an ambiguous create")
 			})
 		})
 	}

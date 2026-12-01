@@ -47,6 +47,9 @@ const (
 
 	// Failed creates have a shorter detached cleanup budget than normal deletion.
 	serverCleanupTimeout = 5 * time.Minute
+	// How long to look for a boot volume after a create whose outcome is
+	// unknown. Deleting the runner removes one that appears later.
+	bootVolumeLookupTimeout = time.Minute
 )
 
 func NewClient(ctx context.Context, cfg *config.Config, controllerID string) (*OpenstackClient, error) {
@@ -550,17 +553,27 @@ func (o *OpenstackClient) CreateBootVolume(ctx context.Context, name, imageID, v
 		}
 		// The API may have committed creation before the response was lost.
 		// Use the request ID, not just the name, to find this attempt's volumes.
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), serverCleanupTimeout)
-		defer cancel()
-		cleanupErr := waitFor(cleanupCtx, func(ctx context.Context) (bool, error) {
-			found, err := o.listBootVolumes(ctx, name, requestID)
-			if err != nil || len(found) == 0 {
-				return false, err
+		// A lookup can fail the same way the create just did, so retry it.
+		lookupCtx, cancelLookup := context.WithTimeout(context.WithoutCancel(ctx), bootVolumeLookupTimeout)
+		defer cancelLookup()
+		var found []volumes.Volume
+		var listErr error
+		recoverErr := waitFor(lookupCtx, func(ctx context.Context) (bool, error) {
+			found, listErr = o.listBootVolumes(ctx, name, requestID)
+			if listErr != nil && !retryableVolumeError(listErr) {
+				return false, listErr
 			}
-			return true, o.cleanupVolumes(ctx, found)
+			return listErr == nil && len(found) > 0, nil
 		})
-		if cleanupErr != nil {
-			return nil, errors.Join(createErr, fmt.Errorf("recovering boot volume %s (create ID %s): %w", name, requestID, cleanupErr))
+		if recoverErr == nil {
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), serverCleanupTimeout)
+			defer cancel()
+			recoverErr = o.cleanupVolumes(cleanupCtx, found)
+		} else if listErr != nil && !errors.Is(recoverErr, listErr) {
+			recoverErr = errors.Join(recoverErr, listErr)
+		}
+		if recoverErr != nil {
+			return nil, errors.Join(createErr, fmt.Errorf("recovering boot volume %s (create ID %s): %w", name, requestID, recoverErr))
 		}
 		return nil, createErr
 	}
@@ -576,6 +589,20 @@ func (o *OpenstackClient) CreateBootVolume(ctx context.Context, name, imageID, v
 	}
 
 	return vol, nil
+}
+
+// retryableVolumeError reports whether a Cinder request may have failed only
+// for now: anything but a client error other than a timeout or a rate limit.
+func retryableVolumeError(err error) bool {
+	var responseErr gophercloud.ErrUnexpectedResponseCode
+	if !errors.As(err, &responseErr) {
+		return true
+	}
+	switch responseErr.Actual {
+	case http.StatusRequestTimeout, http.StatusTooManyRequests:
+		return true
+	}
+	return responseErr.Actual < 400 || responseErr.Actual >= 500
 }
 
 // CleanupVolume waits until Cinder accepts deletion or the volume is gone.
