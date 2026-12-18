@@ -224,7 +224,7 @@ func (o *OpenstackClient) GetServer(ctx context.Context, nameOrId string) (Serve
 func (o *OpenstackClient) ListServersWithTags(ctx context.Context, tags []string) ([]ServerWithExt, error) {
 	var srvResults []ServerWithExt
 	opts := servers.ListOpts{
-		Tags: strings.Join(tags, ","),
+		Tags: tags,
 	}
 	pages, err := servers.List(o.compute, opts).AllPages(ctx)
 	if err != nil {
